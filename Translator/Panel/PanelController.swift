@@ -31,6 +31,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         let glass = NSGlassEffectView(frame: container.bounds)
         glass.cornerRadius = Self.cornerRadius
         glass.style = .regular
+        // Dark mode: a near-black tint darkens the glass to Raycast's, so only a dim, blurred hint of what's behind
+        // shows through (D12). Light mode keeps the plain glass.
+        glass.tintColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 10 / 255, green: 11 / 255, blue: 11 / 255, alpha: 0.68)
+                : .clear
+        }
         glass.autoresizingMask = [.width, .height]
         let hosting = NSHostingView(rootView: PanelView(model: model))
         hosting.sizingOptions = []
