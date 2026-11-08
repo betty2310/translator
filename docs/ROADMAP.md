@@ -55,6 +55,7 @@ Status: `[ ]` todo, `[~]` in progress / stubbed, `[x]` done. Update this file as
 - [x] Dev flavor: "Translator Dev" next to the installed app, DEV markers (D33)
 - [x] Owl menu bar icon, with a "d" for dev builds (D34)
 - [x] Cat mascot app icon, panel footer and menu bar icon (D34, D38)
+- [x] Raycast-style floating footer: mascot left, glass capsule with Copy and Actions right; engine mode in Cmd+K (D40)
 
 ## M6: Dictionary
 - [x] Dictionary.app entries under the translation for a word or short phrase, from the user's enabled dictionaries, bilingual ones for the pair first (D35)

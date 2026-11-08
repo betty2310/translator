@@ -8,17 +8,12 @@ struct PanelView: View {
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            VStack(spacing: 0) {
-                switch model.screen {
-                case .translator: panes.padding(10)
-                case .history: HistoryView(model: model)  // replaces the panes (D39)
-                }
-                Divider()
-                FooterBar(model: model)
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .background(Color.white.opacity(0.04))
+            switch model.screen {
+            case .translator: panes.padding(10)
+            case .history: HistoryView(model: model)  // replaces the panes (D39)
             }
+            // Floats over the content, like Raycast's (D40).
+            FooterBar(model: model).padding(FooterBar.margin)
             overlays
         }
         .animation(.easeOut(duration: 0.12), value: model.overlay)
@@ -31,7 +26,7 @@ struct PanelView: View {
             // Equal halves put the swap button on the source card's trailing edge, in its notch.
             ZStack {
                 HStack(spacing: 0) {
-                    SourcePane(model: model, notch: .trailing)
+                    SourcePane(model: model, notch: .trailing, overFooter: true)
                     TranslationPane(model: model)
                 }
                 SwapButton(model: model)
@@ -39,7 +34,7 @@ struct PanelView: View {
         case .stacked:
             ZStack {
                 VStack(spacing: 0) {
-                    SourcePane(model: model, notch: .bottom)
+                    SourcePane(model: model, notch: .bottom, overFooter: false)
                     TranslationPane(model: model)
                 }
                 SwapButton(model: model)
@@ -101,6 +96,8 @@ struct NotchedCard: Shape {
 struct SourcePane: View {
     @Bindable var model: PanelModel
     let notch: NotchedCard.Edge
+    /// Whether the pane reaches the panel's bottom edge, where the floating footer covers it.
+    let overFooter: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -117,7 +114,7 @@ struct SourcePane: View {
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 12)
+            .padding(.bottom, overFooter ? FooterBar.clearance : 12)
         }
         .background(DimFill().clipShape(NotchedCard(edge: notch)))
     }
@@ -141,7 +138,7 @@ struct TranslationPane: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 12)
+            .padding(.bottom, FooterBar.clearance)
         }
     }
 }
@@ -349,8 +346,16 @@ enum TextStats {
 
 // MARK: - Footer
 
+/// The mascot on the left and a Liquid Glass capsule with the primary action and Actions on the right, floating
+/// over the panes like Raycast's footer (D40). The engine mode lives in Cmd+K.
 struct FooterBar: View {
     @Bindable var model: PanelModel
+
+    static let height: CGFloat = 36
+    static let margin: CGFloat = 8
+    /// Bottom padding for a pane's last row so it sits above the footer: the footer's top, a 6 pt gap, minus
+    /// the panes' own 10 pt inset.
+    static let clearance: CGFloat = margin + height + 6 - 10
 
     var body: some View {
         HStack(spacing: 10) {
@@ -359,29 +364,30 @@ struct FooterBar: View {
                 .resizable()
                 .scaledToFit()
                 .frame(height: 24)
-            Text("Translator")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
+                .padding(.leading, 6)
             if AppFlavor.isDev { DevTag() }
             statusView
-            Spacer()
             if model.isPinned {
                 Image(systemName: "pin.fill")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .help("Pinned (⌘.)")
             }
-            if model.screen == .history {
-                FooterAction(title: "Open in Translator", keys: ["↩"]) { model.openHistoryEntry() }
-                    .disabled(model.selectedHistoryEntry == nil)
-            } else {
-                EngineMenu(model: model)
-                Divider().frame(height: 18)
-                FooterAction(title: "Copy Translation", keys: ["↩"]) { model.copyAndClose() }
-                    .disabled(model.translation.isEmpty)
+            Spacer()
+            HStack(spacing: 16) {
+                if model.screen == .history {
+                    FooterAction(title: "Open in Translator", keys: ["↩"]) { model.openHistoryEntry() }
+                        .disabled(model.selectedHistoryEntry == nil)
+                } else {
+                    FooterAction(title: "Copy Translation", keys: ["↩"]) { model.copyAndClose() }
+                        .disabled(model.translation.isEmpty)
+                }
+                FooterAction(title: "Actions", keys: ["⌘", "K"], primary: false) { model.overlay = .actions }
             }
-            Divider().frame(height: 18)
-            FooterAction(title: "Actions", keys: ["⌘", "K"], primary: false) { model.overlay = .actions }
+            .padding(.leading, 16)
+            .padding(.trailing, 7)
+            .frame(height: Self.height)
+            .glassEffect(.regular, in: .capsule)
         }
         .font(.system(size: 13))
     }
@@ -398,38 +404,6 @@ struct FooterBar: View {
         default:
             EmptyView()
         }
-    }
-}
-
-/// Engine mode as a plain "Auto ⌄" menu (D3, D32).
-struct EngineMenu: View {
-    @Bindable var model: PanelModel
-
-    var body: some View {
-        Menu {
-            ForEach(EngineMode.allCases) { mode in
-                Button {
-                    model.setEngineMode(mode)
-                } label: {
-                    if mode == model.settings.engineMode {
-                        Label(mode.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(mode.displayName)
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(model.settings.engineMode.displayName)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-            }
-            .font(.system(size: 12))
-            .foregroundStyle(.secondary)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Translation engine")
     }
 }
 

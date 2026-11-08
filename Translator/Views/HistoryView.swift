@@ -74,6 +74,8 @@ struct HistoryView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            // The last row can scroll up out from under the floating footer (D40).
+            .contentMargins(.bottom, FooterBar.height + FooterBar.margin * 2, for: .scrollContent)
             .onChange(of: model.historyIndex) {
                 if let id = model.selectedHistoryEntry?.id { proxy.scrollTo(id) }
             }
