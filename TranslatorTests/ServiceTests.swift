@@ -356,12 +356,20 @@ struct PanelModelTests {
         #expect(model.sourceText.isEmpty)
     }
 
-    @Test func commandDSwapsLanguages() {
-        let model = makeModel()
-        let (source, target) = (model.source, model.target)
+    @Test func commandDSwapsLanguagesAndKeepsTheInput() async {
+        // Vietnamese typed with English → Vietnamese: the translation is current, and Cmd+D must not replace the input.
+        let store = Self.temporaryStore()
+        await store.save([HistoryEntry(date: .now, sourceText: "xin chào", translation: "hello",
+                                       sourceCode: "en", targetCode: "vi", engine: .google)])
+        let model = makeModel(history: store)
+        await model.historyLoadTask?.value
+        model.showHistory()
+        model.openHistoryEntry()
+        #expect(model.translation == "hello")
         #expect(model.handleKey(key(2, "d", .command)))
-        #expect(model.source == target)
-        #expect(model.target == source)
+        #expect(model.source == LanguageCatalog.vietnamese)
+        #expect(model.target == LanguageCatalog.english)
+        #expect(model.sourceText == "xin chào")
         #expect(!model.handleKey(key(1, "s", .command)))
     }
 

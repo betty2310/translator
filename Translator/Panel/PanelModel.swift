@@ -52,8 +52,6 @@ final class PanelModel {
         }
     }
     private(set) var translation = ""
-    /// The trimmed input `translation` belongs to, with the current pair; nil while translating or after a failure.
-    @ObservationIgnored private var translatedText: String?
     /// Dictionary.app entries for a word or short phrase, shown under the translation (D35), or for the word
     /// clicked in longer text (D36).
     private(set) var dictionaryEntries: [DictionaryEntry] = []
@@ -174,7 +172,6 @@ final class PanelModel {
 
     func retranslate() {
         translationTask?.cancel()
-        translatedText = nil
         translationTask = Task { [weak self] in await self?.translateNow() }
     }
 
@@ -188,7 +185,6 @@ final class PanelModel {
             return
         }
         status = .translating
-        translatedText = nil
         lookUpInDictionary(text)
         let router = EngineRouter(engines: [
             .google: settings.makeGoogleEngine(),
@@ -200,7 +196,6 @@ final class PanelModel {
             let result = try await router.translate(text, from: source, to: target, configuration: configuration)
             guard !Task.isCancelled else { return }
             translation = result.text
-            translatedText = text
             status = .done(result.engine)
             recordHistory(text, translation: result.text, engine: result.engine)
         } catch {
@@ -269,17 +264,11 @@ final class PanelModel {
         controller?.hide()
     }
 
-    /// Cmd+D: swap the pair and move the translation into the input (D19).
+    /// Cmd+D: swap the pair and keep the input, so text typed in the wrong direction translates the other way (D19).
     func swap() {
-        let newSource = target
-        let newTarget = source
-        // Only move a translation of the current input; a failed, pending or in-flight one is stale.
-        let isCurrent = translatedText == sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        settings.sourceCode = newSource.code
-        settings.targetCode = newTarget.code
-        if isCurrent, !translation.isEmpty { sourceText = translation }
+        (settings.sourceCode, settings.targetCode) = (settings.targetCode, settings.sourceCode)
         historySession = nil
-        // Always translate: setting the same text (e.g. a name the engine left as is) doesn't trigger didSet.
+        // The text doesn't change, so didSet doesn't schedule a translation.
         retranslate()
         lastInputWasClick = false  // the select-all that follows isn't a click
         selectAllToken += 1
@@ -404,7 +393,6 @@ final class PanelModel {
         sourceText = entry.sourceText  // schedules a translation, cancelled below
         translationTask?.cancel()
         translation = entry.translation
-        translatedText = entry.sourceText
         status = .done(entry.engine)
         lookUpInDictionary(entry.sourceText)
     }
